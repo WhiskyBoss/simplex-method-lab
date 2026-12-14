@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<atem:parameter name="path">~/workspace/sites-451/simplex-method-lab/index.html</atem:parameter>
+<atem:parameter name="content"><!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>單形法實驗室 Simplex Method Lab — 兩階段 Tableau</title>
+<style>
+:root{--bg:#0d1020;--panel:#161a33;--panel2:#12162c;--ink:#eceaff;--mut:#a5a8d0;--acc:#a78bfa;--acc2:#38bdf8;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--line:#2c3160}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:radial-gradient(1000px 500px at 15% -10%,#2a2560,transparent),var(--bg);color:var(--ink);line-height:1.55}
+header{padding:22px 16px 6px;max-width:1080px;margin:auto}
+h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.3rem)}
+h1 .en{color:var(--acc);font-size:.62em;display:block;letter-spacing:.14em;text-transform:uppercase}
+.sub{color:var(--mut);max-width:780px}
+main{max-width:1080px;margin:auto;padding:12px 16px 30px;display:grid;gap:14px}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 10px;font-size:1.05rem;color:var(--acc)}
+.grid{display:grid;gap:14px}
+@media(min-width:860px){.grid2{grid-template-columns:1fr 1fr}}
+label{display:block;font-size:.86rem;color:var(--mut);margin:10px 0 3px}
+select,input[type=text],textarea{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0b0e24;color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
+textarea{min-height:96px;resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+button{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#1d2250;color:var(--ink);cursor:pointer;font-size:.92rem}
+button.primary{background:var(--acc);color:#1b1040;border-color:transparent;font-weight:700}
+button:hover{filter:brightness(1.18)}
+button:disabled{opacity:.4;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:#0b0e24;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:.75rem;color:var(--mut)}
+.stat .v{font-size:1.18rem;font-weight:700;font-variant-numeric:tabular-nums;word-break:break-word}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums;margin:auto}
+th,td{padding:5px 9px;border:1px solid var(--line);text-align:right;min-width:52px}
+th{color:var(--mut);background:#0b0e24}
+td.basis,th.basis{text-align:left;color:var(--acc2);font-weight:700;background:#0b0e24}
+td.enterCol,th.enterCol{background:rgba(56,189,248,.16)}
+tr.leaveRow td{background:rgba(251,191,36,.13)}
+tr.leaveRow td.pivot{background:var(--warn);color:#3a2a00;font-weight:800}
+tr.objRow td{border-top:2px solid var(--acc);color:var(--acc)}
+td.neg{color:var(--bad)}
+canvas{width:100%;height:auto;display:block;background:#0b0e24;border:1px solid var(--line);border-radius:10px}
+.note{color:var(--mut);font-size:.88rem}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+code{background:#0b0e24;padding:1px 5px;border-radius:5px;color:var(--acc2)}
+input[type=range]{flex:1;accent-color:var(--acc)}
+footer{max-width:1080px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:.82rem}
+details summary{cursor:pointer;color:var(--acc)}
+.err{color:var(--bad);font-size:.88rem;min-height:1.2em}
+</style>
+</head>
+<body>
+<header>
+<h1><span class="en">Simplex Method Lab</span>單形法實驗室</h1>
+<p class="sub">兩階段單形法（two-phase simplex）的完整 tableau 逐步 pivot：人工變數找初始基底、退化（degeneracy）偵測、以及 Bland 規則如何保證不循環。切換進基規則到 Dantzig 並載入 Beale 範例，可以親眼看到基底無限循環。</p>
+</header>
+<main>
+<section class="card">
+<h2>① 線性規劃問題（x ≥ 0）</h2>
+<div class="grid grid2">
+<div>
+<label>範例</label>
+<select id="inPreset"></select>
+<label>目標方向</label>
+<select id="inSense"><option value="max">最大化 max</option><option value="min">最小化 min</option></select>
+<label>進基規則（entering rule）</label>
+<select id="inRule">
+<option value="dantzig">Dantzig：最負 reduced cost（快，但可能循環）</option>
+<option value="bland">Bland：最小下標（保證不循環）</option>
+</select>
+<p class="note" id="presetNote"></p>
+</div>
+<div>
+<label>目標係數 c（逗號分隔）</label>
+<input type="text" id="inObj">
+<label>約束（每行一條：係數 關係 右端，如 <code>3, 2 &lt;= 18</code>）</label>
+<textarea id="inCons" spellcheck="false"></textarea>
+<div class="err" id="parseErr"></div>
+</div>
+</div>
+<div class="btns">
+<button class="primary" id="btnSolve">求解</button>
+<button id="btnPrev">◀ 上一步</button>
+<button id="btnNext">下一步 ▶</button>
+<button id="btnPlay">播放</button>
+<input type="range" id="inStep" min="0" max="0" value="0">
+<span class="note" id="stepLabel"></span>
+</div>
+</section>
+
+<section class="card">
+<h2>② 結果</h2>
+<div class="stats">
+<div class="stat"><div class="k">狀態</div><div class="v" id="stStatus">—</div></div>
+<div class="stat"><div class="k">最佳目標值</div><div class="v" id="stObj">—</div></div>
+<div class="stat"><div class="k">最佳解 x</div><div class="v" id="stX">—</div></div>
+<div class="stat"><div class="k">Pivot 次數</div><div class="v" id="stIter">—</div></div>
+<div class="stat"><div class="k">退化 pivot 次數</div><div class="v" id="stDegen">—</div></div>
+</div>
+<p class="note" id="stepNote"></p>
+</section>
+
+<div class="grid grid2">
+<section class="card">
+<h2>③ Tableau</h2>
+<div class="scroll" id="tableauBox"></div>
+<p class="note">約定：目標列為 <code>z + Σ tⱼxⱼ = 右端</code>，故 tⱼ &lt; 0（紅字）的非基變數進基可改善目標。藍欄 = 進基變數，黃列 = 離基列，交點 = pivot 元素。s = 鬆弛、e = 剩餘、a = 人工變數。</p>
+</section>
+<section class="card">
+<h2>④ 可行域與頂點路徑（2 變數時）</h2>
+<canvas id="cvPlot" width="520" height="420"></canvas>
+<p class="note" id="plotNote">單形法沿可行域的邊在頂點之間移動，每次 pivot 換一個基底變數。退化時頂點不動、只有基底在換——這正是循環的溫床。</p>
+</section>
+</div>
+
+<section class="card">
+<h2>原理筆記</h2>
+<details open><summary>兩階段法在做什麼？</summary>
+<p class="note">約束含 ≥ 或 = 時，鬆弛變數給不出可行初始基底。第一階段加入人工變數 aᵢ ≥ 0，先最小化 Σaᵢ：若最小值 &gt; 0，原問題無可行解；若 = 0，把仍在基底中的人工變數逐一 pivot 驅逐（或刪除冗餘列），再進入第二階段優化原目標。本站完整實作此流程，含人工變數驅逐與冗餘列刪除。</p></details>
+<details><summary>退化與循環、Beale 範例</summary>
+<p class="note">基底變數取值為 0 稱退化；此時最小比值 = 0，pivot 後目標值不變、頂點不動，基底可能繞一圈回到原點而無限循環。Beale（1955）的經典範例在 Dantzig 規則下會以 6 次 pivot 為週期循環；Bland 規則（進基與離基平手都取最小下標）可證明永不循環，代價是通常較慢。載入該範例、切換兩種規則對照看看。</p></details>
+<details><summary>與內點法的關係</summary>
+<p class="note">單形法沿邊界頂點走，實務極快但最壞情況指數時間（Klee–Minty 立方體）；內點法從內部逼近，多項式時間。本站的姊妹站「內點法求解器」實作原始–對偶內點法，可對照兩種路徑。</p></details>
+</section>
+</main>
+<footer>
+<p><b>免責聲明：</b>本站為非營利教育用途之教學模型，範例問題為教科書經典範例（範例資料），浮點運算以容差 1e-9 判定零與正負；不適用於正式生產排程或財務決策。</p>
+</footer>
+
+<script>
+"use strict";
+/* ============ 核心邏輯：兩階段單形法 tableau ============ */
+const EPS=1e-9;
+function fmt(v){if(Math.abs(v)<5e-10)v=0;const s=(Math.round(v*10000)/10000).toString();return s;}
+/* problem: {sense:'max'|'min', c:[], A:[[]], b:[], rel:['<=','>=','=']}，x>=0 */
+function solveLP(problem,opts){
+  opts=opts||{};const rule=opts.rule||"dantzig";const maxIter=opts.maxIter||300;
+  const sense=problem.sense||"max";
+  const n=problem.c.length;
+  let A=problem.A.map(r=>r.slice()),b=problem.b.slice(),rel=problem.rel.slice();
+  const m0=A.length;
+  /* 正規化 b>=0 */
+  for(let i=0;i<m0;i++)if(b[i]<0){b[i]=-b[i];A[i]=A[i].map(v=>-v);rel[i]=rel[i]==="<="?">=":rel[i]===">="?"<=":"=";}
+  /* 變數配置：x, 每列的 s/e/a */
+  const varNames=[],isArtificial=[];
+  for(let j=0;j<n;j++){varNames.push("x"+(j+1));isArtificial.push(false);}
+  const basis=new Array(m0);let sCnt=0,eCnt=0,aCnt=0;
+  const extraCols=A.map(()=>[]);
+  for(let i=0;i<m0;i++){
+    if(rel[i]==="<="){varNames.push("s"+(++sCnt));isArtificial.push(false);basis[i]=varNames.length-1;extraCols[i].push([varNames.length-1,1]);}
+    else if(rel[i]===">="){
+      varNames.push("e"+(++eCnt));isArtificial.push(false);extraCols[i].push([varNames.length-1,-1]);
+      varNames.push("a"+(++aCnt));isArtificial.push(true);basis[i]=varNames.length-1;extraCols[i].push([varNames.length-1,1]);
+    }else{varNames.push("a"+(++aCnt));isArtificial.push(true);basis[i]=varNames.length-1;extraCols[i].push([varNames.length-1,1]);}
+  }
+  let N=varNames.length;
+  let T=A.map((row,i)=>{const t=new Array(N+1).fill(0);row.forEach((v,j)=>t[j]=v);extraCols[i].forEach(([j,v])=>t[j]=v);t[N]=b[i];return t;});
+  const cMax=new Array(N).fill(0);
+  for(let j=0;j<n;j++)cMax[j]=(sense==="max"?1:-1)*problem.c[j];
+  let obj=new Array(N+1).fill(0);
+  function setObjective(cvec){
+    obj=new Array(N+1).fill(0);
+    for(let j=0;j<N;j++)obj[j]=-cvec[j];
+    for(let i=0;i<T.length;i++){const cb=cvec[basis[i]];if(cb!==0)for(let j=0;j<=N;j++)obj[j]+=cb*T[i][j];}
+  }
+  const history=[];let iterCount=0,degeneratePivots=0;
+  function currentX(){const x=new Array(n).fill(0);for(let i=0;i<T.length;i++)if(basis[i]<n)x[basis[i]]=T[i][N];return x;}
+  function snapshot(phase,entering,leavingRow,note,degenerate){
+    history.push({phase,tableau:T.map(r=>r.slice()),obj:obj.slice(),basis:basis.slice(),
+      varNames:varNames.slice(),entering,leavingRow,note,degenerate:!!degenerate,
+      x:currentX(),zMax:obj[N],iter:iterCount});
+  }
+  function pivot(r,e){
+    const pv=T[r][e];
+    for(let j=0;j<=N;j++)T[r][j]/=pv;
+    for(let i=0;i<T.length;i++){if(i===r)continue;const f=T[i][e];if(f!==0)for(let j=0;j<=N;j++)T[i][j]-=f*T[r][j];}
+    const f=obj[e];if(f!==0)for(let j=0;j<=N;j++)obj[j]-=f*T[r][j];
+    basis[r]=e;
+  }
+  /* 單一階段 pivot 迴圈；回傳 'optimal'|'unbounded'|'cycling'|'maxiter' */
+  function runPhase(phase,forbidArtificial){
+    const seen=new Set();
+    while(true){
+      const sig=basis.slice().sort((x,y)=>x-y).join(",");
+      if(seen.has(sig)){snapshot(phase,-1,-1,"基底重複出現——循環（cycling）！目標值停滯不前。",true);return "cycling";}
+      seen.add(sig);
+      let entering=-1;
+      for(let j=0;j<N;j++){
+        if(forbidArtificial&&isArtificial[j])continue;
+        if(obj[j]<-EPS){
+          if(rule==="bland"){entering=j;break;}
+          if(entering<0||obj[j]<obj[entering]-EPS)entering=j;
+        }
+      }
+      if(entering<0)return "optimal";
+      let leaving=-1,bestRatio=Infinity;
+      for(let i=0;i<T.length;i++){
+        if(T[i][entering]>EPS){
+          const ratio=T[i][N]/T[i][entering];
+          if(ratio<bestRatio-EPS){bestRatio=ratio;leaving=i;}
+          else if(Math.abs(ratio-bestRatio)<=EPS&&rule==="bland"&&basis[i]<basis[leaving])leaving=i;
+        }
+      }
+      if(leaving<0){snapshot(phase,entering,-1,varNames[entering]+" 進基但欄中無正元素——目標無界。",false);return "unbounded";}
+      const degen=bestRatio<=EPS;
+      if(degen)degeneratePivots++;
+      snapshot(phase,entering,leaving,
+        "第 "+phase+" 階段："+varNames[entering]+" 進基、"+varNames[basis[leaving]]+" 離基（比值 "+fmt(bestRatio)+"）"+(degen?"——退化 pivot，頂點不動、目標不變。":"。"),degen);
+      pivot(leaving,entering);iterCount++;
+      if(iterCount>=maxIter){snapshot(phase,-1,-1,"達到 pivot 上限 "+maxIter+"，停止（疑似循環）。",true);return "maxiter";}
+    }
+  }
+  const hasArtificial=isArtificial.some(v=>v);
+  let status;
+  if(hasArtificial){
+    const c1=new Array(N).fill(0);
+    for(let j=0;j<N;j++)if(isArtificial[j])c1[j]=-1;
+    setObjective(c1);
+    const st1=runPhase(1,false);
+    if(st1!=="optimal"){status=st1;}
+    else if(obj[N]<-1e-7){
+      snapshot(1,-1,-1,"第一階段最佳 Σa = "+fmt(-obj[N])+" > 0——原問題無可行解。",false);
+      status="infeasible";
+    }else{
+      snapshot(1,-1,-1,"第一階段完成：Σa = 0，找到可行基底。驅逐人工變數後進入第二階段。",false);
+      /* 驅逐仍在基底的人工變數；無非人工非零元的列為冗餘列，刪除 */
+      for(let i=0;i<T.length;i++){
+        if(!isArtificial[basis[i]])continue;
+        let col=-1;
+        for(let j=0;j<N;j++)if(!isArtificial[j]&&Math.abs(T[i][j])>1e-7){col=j;break;}
+        if(col>=0){
+          snapshot(1,col,i,"人工變數 "+varNames[basis[i]]+" 仍在基底（值 0），以 "+varNames[col]+" pivot 驅逐。",true);
+          pivot(i,col);iterCount++;degeneratePivots++;
+        }
+      }
+      const keepRows=[];
+      for(let i=0;i<T.length;i++)if(!isArtificial[basis[i]])keepRows.push(i);
+      const redundant=T.length-keepRows.length;
+      T=keepRows.map(i=>T[i]);
+      const newBasis=keepRows.map(i=>basis[i]);
+      basis.length=0;newBasis.forEach(v=>basis.push(v));
+      /* 刪除人工變數欄並重映射 */
+      const colMap=new Array(N).fill(-1);const newNames=[],newArt=[];
+      for(let j=0;j<N;j++)if(!isArtificial[j]){colMap[j]=newNames.length;newNames.push(varNames[j]);newArt.push(false);}
+      const newN=newNames.length;
+      T=T.map(row=>{const t=new Array(newN+1).fill(0);for(let j=0;j<N;j++)if(colMap[j]>=0)t[colMap[j]]=row[j];t[newN]=row[N];return t;});
+      for(let i=0;i<basis.length;i++)basis[i]=colMap[basis[i]];
+      const cMaxNew=new Array(newN).fill(0);
+      for(let j=0;j<N;j++)if(colMap[j]>=0)cMaxNew[colMap[j]]=cMax[j];
+      varNames.length=0;newNames.forEach(v=>varNames.push(v));
+      isArtificial.length=0;newArt.forEach(v=>isArtificial.push(v));
+      N=newN;
+      setObjective(cMaxNew);
+      if(redundant>0)snapshot(2,-1,-1,"刪除 "+redundant+" 條冗餘約束列，人工變數欄已移除。",false);
+      status=runPhase(2,true);
+    }
+  }else{
+    setObjective(cMax);
+    status=runPhase(2,false);
+  }
+  const x=currentX();
+  const objective=problem.c.reduce((s,v,j)=>s+v*x[j],0);
+  if(status==="optimal")
+    snapshot(hasArtificial?2:2,-1,-1,"最佳解：x = ("+x.map(fmt).join(", ")+")，目標值 "+fmt(objective)+"。目標列無負元素，無法再改善。",false);
+  return {status,x,objective,history,iterations:iterCount,degeneratePivots,rule,sense,
+    basis:basis.map(i=>varNames[i])};
+}
+const PRESETS=[
+ {id:"production",name:"生產規劃（經典）",sense:"max",c:[3,5],
+  A:[[1,0],[0,2],[3,2]],b:[4,12,18],rel:["<=","<=","<="],
+  note:"max 3x₁+5x₂。最佳解 (2,6)，目標 36。無人工變數，直接第二階段。"},
+ {id:"diet",name:"營養問題（兩階段，≥ 約束）",sense:"min",c:[2,3],
+  A:[[1,1],[1,3]],b:[4,6],rel:[">=",">="],
+  note:"min 2x₁+3x₂，s.t. x₁+x₂≥4、x₁+3x₂≥6。最佳解 (3,1)，成本 9。需要人工變數找初始基底。"},
+ {id:"beale",name:"Beale 退化循環範例（1955）",sense:"max",c:[0.75,-150,0.02,-6],
+  A:[[0.25,-60,-0.04,9],[0.5,-90,-0.02,3],[0,0,1,0]],b:[0,0,1],rel:["<=","<=","<="],
+  note:"Dantzig 規則下基底以 6 次 pivot 為週期循環；切換 Bland 規則則在數步內得到最佳值 0.05。"},
+ {id:"equality",name:"等式約束（配料）",sense:"min",c:[4,6,3],
+  A:[[1,1,1],[1,2,0]],b:[10,6],rel:["=",">="],
+  note:"min 4x₁+6x₂+3x₃，s.t. x₁+x₂+x₃=10、x₁+2x₂≥6。最佳解 (6,0,4)，成本 36。"},
+ {id:"unbounded",name:"無界問題",sense:"max",c:[1,1],
+  A:[[1,-1]],b:[1],rel:["<="],
+  note:"max x₁+x₂，s.t. x₁−x₂≤1。可行域無界，目標可無限增大。"},
+ {id:"infeasible",name:"無可行解",sense:"max",c:[1,1],
+  A:[[1,1],[1,1]],b:[1,3],rel:["<=",">="],
+  note:"x₁+x₂≤1 與 x₁+x₂≥3 矛盾。第一階段 Σa 最小值 > 0 會揭露此事。"},
+ {id:"redundant",name:"冗餘約束（人工變數驅逐）",sense:"min",c:[1,2],
+  A:[[1,1],[2,2],[1,0]],b:[4,8,3],rel:["=","=","<="],
+  note:"第二條等式是第一條的兩倍（冗餘）。第一階段後人工變數留在基底，需驅逐並刪列。最佳解 (3,1)，成本 5。"}
+];
+function parseProblem(sense,objText,consText){
+  const c=objText.split(/[,\s]+/).filter(s=>s.length).map(Number);
+  if(!c.length||c.some(v=>!isFinite(v)))throw new Error("目標係數格式錯誤");
+  const A=[],b=[],rel=[];
+  for(const line of consText.split("\n")){
+    const t=line.trim();if(!t)continue;
+    const m=t.match(/^(.+?)(<=|>=|=)(.+)$/);
+    if(!m)throw new Error("約束格式錯誤：「"+t+"」（需含 <=、>= 或 =）");
+    const row=m[1].split(/[,\s]+/).filter(s=>s.length).map(Number);
+    if(row.length!==c.length||row.some(v=>!isFinite(v)))throw new Error("約束係數個數須與目標一致：「"+t+"」");
+    const rhs=Number(m[3].trim());
+    if(!isFinite(rhs))throw new Error("右端值錯誤：「"+t+"」");
+    A.push(row);b.push(rhs);rel.push(m[2]);
+  }
+  if(!A.length)throw new Error("至少需要一條約束");
+  return {sense,c,A,b,rel};
+}
+function problemToText(p){
+  return {obj:p.c.join(", "),
+    cons:p.A.map((row,i)=>row.join(", ")+" "+p.rel[i]+" "+p.b[i]).join("\n")};
+}
+/* 2D 可行域多邊形（Sutherland–Hodgman 裁剪） */
+function feasiblePolygon(problem,bound){
+  bound=bound||20;
+  let poly=[[-bound,-bound],[bound,-bound],[bound,bound],[-bound,bound]];
+  const planes=problem.A.map((row,i)=>({a:row[0],b:row[1],rel:problem.rel[i],rhs:problem.b[i]}));
+  planes.push({a:-1,b:0,rel:"<=",rhs:0},{a:0,b:-1,rel:"<=",rhs:0});
+  for(const pl of planes){
+    if(pl.rel==="="){
+      poly=clip(poly,pl.a,pl.b,pl.rhs);poly=clip(poly,-pl.a,-pl.b,-pl.rhs);
+    }else if(pl.rel==="<=")poly=clip(poly,pl.a,pl.b,pl.rhs);
+    else poly=clip(poly,-pl.a,-pl.b,-pl.rhs);
+    if(!poly.length)break;
+  }
+  return poly;
+  function clip(poly,a,b,rhs){
+    const out=[];
+    for(let i=0;i<poly.length;i++){
+      const cur=poly[i],nxt=poly[(i+1)%poly.length];
+      const dc=a*cur[0]+b*cur[1]-rhs,dn=a*nxt[0]+b*nxt[1]-rhs;
+      if(dc<=1e-9)out.push(cur);
+      if((dc<0&&dn>0)||(dc>0&&dn<0)){
+        const t=dc/(dc-dn);
+        out.push([cur[0]+t*(nxt[0]-cur[0]),cur[1]+t*(nxt[1]-cur[1])]);
+      }
+    }
+    return out;
+  }
+}
+
+/* ============ UI ============ */
+const $=id=>document.getElementById(id);
+const state={result:null,problem:null,step:0,playing:false};
+function ctxOf(cv){try{return cv.getContext("2d");}catch(e){return null;}}
+const presetSel=$("inPreset");
+PRESETS.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;presetSel.appendChild(o);});
+function loadPreset(id){
+  const p=PRESETS.find(v=>v.id===id)||PRESETS[0];
+  $("inSense").value=p.sense;
+  const t=problemToText(p);$("inObj").value=t.obj;$("inCons").value=t.cons;
+  $("presetNote").textContent=p.note;
+}
+function solve(){
+  $("parseErr").textContent="";
+  let problem;
+  try{problem=parseProblem($("inSense").value,$("inObj").value,$("inCons").value);}
+  catch(e){$("parseErr").textContent=e.message;return null;}
+  state.problem=problem;
+  state.result=solveLP(problem,{rule:$("inRule").value});
+  state.step=state.result.history.length-1;
+  const slider=$("inStep");slider.max=state.result.history.length-1;slider.value=state.step;
+  renderStats();renderStep();
+  return state.result;
+}
+function renderStats(){
+  const r=state.result;if(!r)return;
+  const names={optimal:'<span class="ok">最佳解 ✓</span>',unbounded:'<span class="warn">無界</span>',
+    infeasible:'<span class="bad">無可行解</span>',cycling:'<span class="bad">循環！</span>',maxiter:'<span class="bad">達上限</span>'};
+  $("stStatus").innerHTML=names[r.status]||r.status;
+  $("stObj").textContent=r.status==="optimal"?fmt(r.objective):"—";
+  $("stX").textContent=r.status==="optimal"?"("+r.x.map(fmt).join(", ")+")":"—";
+  $("stIter").textContent=r.iterations;
+  $("stDegen").textContent=r.degeneratePivots;
+}
+function renderStep(){
+  const r=state.result;if(!r||!r.history.length)return;
+  state.step=Math.max(0,Math.min(state.step,r.history.length-1));
+  $("inStep").value=state.step;
+  const h=r.history[state.step];
+  $("stepLabel").textContent="步驟 "+(state.step+1)+" / "+r.history.length;
+  $("stepNote").textContent=h.note;
+  $("btnPrev").disabled=state.step===0;
+  $("btnNext").disabled=state.step===r.history.length-1;
+  /* tableau */
+  let html="<table><tr><th class='basis'>基底</th>";
+  h.varNames.forEach((v,j)=>{html+="<th class='"+(j===h.entering?"enterCol":"")+"'>"+v+"</th>";});
+  html+="<th>右端</th></tr>";
+  h.tableau.forEach((row,i)=>{
+    html+="<tr class='"+(i===h.leavingRow?"leaveRow":"")+"'><td class='basis'>"+h.varNames[h.basis[i]]+"</td>";
+    row.forEach((v,j)=>{
+      const cls=[];if(j===h.entering)cls.push("enterCol");if(i===h.leavingRow&&j===h.entering)cls.push("pivot");
+      html+="<td class='"+cls.join(" ")+"'>"+fmt(v)+"</td>";
+    });
+    html+="</tr>";
+  });
+  html+="<tr class='objRow'><td class='basis'>z</td>";
+  h.obj.forEach((v,j)=>{
+    html+="<td class='"+(j===h.entering?"enterCol":"")+(v<-EPS&&j<h.varNames.length?" neg":"")+"'>"+fmt(v)+"</td>";
+  });
+  html+="</tr></table>";
+  $("tableauBox").innerHTML=html;
+  drawPlot(h);
+}
+function drawPlot(h){
+  const cv=$("cvPlot"),ctx=ctxOf(cv);if(!ctx)return;
+  const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const p=state.problem;
+  if(!p||p.c.length!==2){
+    ctx.fillStyle="#a5a8d0";ctx.font="13px system-ui";
+    ctx.fillText("此問題有 "+(p?p.c.length:0)+" 個變數，無法以 2D 繪製；請看 tableau。",16,30);
+    $("plotNote").textContent="非 2 變數問題不繪可行域（示意圖僅適用 2 變數）。";
+    return;
+  }
+  $("plotNote").textContent="單形法沿可行域的邊在頂點之間移動，每次 pivot 換一個基底變數。退化時頂點不動、只有基底在換——這正是循環的溫床。";
+  let bound=6;
+  p.b.forEach(v=>bound=Math.max(bound,Math.abs(v)*1.3));
+  state.result.history.forEach(s=>{bound=Math.max(bound,s.x[0]*1.2+1,s.x[1]*1.2+1);});
+  bound=Math.min(bound,30);
+  const X=v=>44+(W-64)*v/bound, Y=v=>H-40-(H-64)*v/bound;
+  ctx.strokeStyle="#2c3160";ctx.lineWidth=1;
+  for(let g=0;g<=bound;g+=Math.ceil(bound/6)){
+    ctx.beginPath();ctx.moveTo(X(g),Y(0));ctx.lineTo(X(g),Y(bound));ctx.stroke();
+    ctx.beginPath();ctx.moveTo(X(0),Y(g));ctx.lineTo(X(bound),Y(g));ctx.stroke();
+    ctx.fillStyle="#a5a8d0";ctx.font="11px system-ui";
+    ctx.fillText(String(g),X(g)-3,H-24);ctx.fillText(String(g),26,Y(g)+4);
+  }
+  const poly=feasiblePolygon(p,bound);
+  if(poly.length>1){
+    ctx.beginPath();
+    poly.forEach((pt,i)=>i?ctx.lineTo(X(pt[0]),Y(pt[1])):ctx.moveTo(X(pt[0]),Y(pt[1])));
+    ctx.closePath();ctx.fillStyle="rgba(167,139,250,.22)";ctx.fill();
+    ctx.strokeStyle="#a78bfa";ctx.lineWidth=2;ctx.stroke();
+  }else{
+    ctx.fillStyle="#fb7185";ctx.font="13px system-ui";ctx.fillText("可行域為空",60,40);
+  }
+  /* 頂點路徑 */
+  const pts=state.result.history.map(s=>s.x);
+  ctx.strokeStyle="#38bdf8";ctx.lineWidth=2;ctx.beginPath();
+  pts.forEach((pt,i)=>i?ctx.lineTo(X(pt[0]),Y(pt[1])):ctx.moveTo(X(pt[0]),Y(pt[1])));
+  ctx.stroke();
+  pts.forEach((pt,i)=>{
+    ctx.beginPath();ctx.arc(X(pt[0]),Y(pt[1]),i===state.step?7:4,0,7);
+    ctx.fillStyle=i===state.step?"#fbbf24":"#38bdf8";ctx.fill();
+  });
+  ctx.fillStyle="#a5a8d0";ctx.font="12px system-ui";
+  ctx.fillText("x₁ →",W-48,H-24);ctx.fillText("x₂",8,20);
+  ctx.fillText("目前頂點 ("+fmt(h.x[0])+", "+fmt(h.x[1])+")",48,20);
+}
+presetSel.addEventListener("change",()=>{loadPreset(presetSel.value);solve();});
+$("inRule").addEventListener("change",solve);
+$("btnSolve").addEventListener("click",solve);
+$("btnPrev").addEventListener("click",()=>{state.step--;renderStep();});
+$("btnNext").addEventListener("click",()=>{state.step++;renderStep();});
+$("inStep").addEventListener("input",e=>{state.step=+e.target.value;renderStep();});
+$("btnPlay").addEventListener("click",()=>{
+  if(state.playing){state.playing=false;$("btnPlay").textContent="播放";return;}
+  state.playing=true;$("btnPlay").textContent="暫停";state.step=0;renderStep();
+  const tick=()=>{if(!state.playing)return;
+    if(state.step<state.result.history.length-1){state.step++;renderStep();setTimeout(tick,750);}
+    else{state.playing=false;$("btnPlay").textContent="播放";}};
+  setTimeout(tick,750);
+});
+loadPreset("production");solve();
+
+window.__app={solveLP,parseProblem,problemToText,feasiblePolygon,PRESETS,state,solve,fmt};
+</script>
+</body>
+</html>
+</atem:parameter>
+</atem:invoke>
+</atem:function_calls>
